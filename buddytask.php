@@ -4,7 +4,7 @@
 Plugin Name:  BuddyTask
 Plugin URI:
 Description: Adds KanBan like task management boards to Posts, Pages and BuddyPress Groups!
-Version: 1.4.0
+Version: 1.4.1
 Requires at least: 4.6.0
 Tags: BuddyTask, task management, task list, kanban, kan ban, buddypress
 License: GPL V3
@@ -25,6 +25,19 @@ if (! class_exists('buddytask')) :
     {
 
         private static $instance;
+
+        public $version;
+        public $file;
+        public $basename;
+        public $plugin_dir;
+        public $plugin_url;
+        public $includes_dir;
+        public $includes_url;
+        public $lang_dir;
+        public $buddytask_slug;
+        public $buddytask_name;
+        public $domain;
+        public $errors;
 
         /**
          * Required BuddyPress version for the plugin.
@@ -86,7 +99,7 @@ if (! class_exists('buddytask')) :
          */
         private function setup_globals()
         {
-            $this->version    = '1.4.0';
+            $this->version    = '1.4.1';
 
             // Setup some base path and URL information
             $this->file       = __FILE__;
@@ -103,7 +116,7 @@ if (! class_exists('buddytask')) :
 
             //  buddytask slug and name
             $this->buddytask_slug = apply_filters('buddytask_slug', 'buddytask');
-            $this->buddytask_name = apply_filters('buddytask_name', esc_html__('BuddyTask', 'buddytask'));
+            $this->buddytask_name = apply_filters('buddytask_name', 'BuddyTask');
 
             $this->domain           = 'buddytask';
             $this->errors           = new WP_Error(); // Feedback
@@ -270,19 +283,35 @@ if (! class_exists('buddytask')) :
                     }
                 }
 
-                wp_enqueue_script('hooks-js', get_home_url() . '/wp-includes/js/dist/hooks.js', array('jquery'), buddytask_get_version(), true);
-                wp_enqueue_script('heartbeat-js', get_home_url() . '/wp-includes/js/heartbeat.js', array('jquery'), buddytask_get_version(), true);
-                wp_add_inline_script('heartbeat-js', "var ajaxurl = '" . admin_url('admin-ajax.php') . "';", true);
-
-                // Load some bundled WP resources
-                wp_enqueue_script('jquery-ui-sortable');
-                wp_enqueue_script('jquery-ui-dialog');
-                wp_enqueue_script('jquery-dropdown');
-                wp_enqueue_script('jquery-effects-core');
-                wp_enqueue_script('jquery-touch-punch');
                 wp_enqueue_editor();
 
-                wp_enqueue_script('buddytask-js', buddytask_get_plugin_url() . "assets/js/buddytask.js", array('jquery'), buddytask_get_version());
+                $ajax_url = admin_url('admin-ajax.php');
+                $heartbeat_settings = array(
+                    'ajaxurl' => $ajax_url,
+                    'nonce' => wp_create_nonce('heartbeat-nonce'),
+                );
+                wp_enqueue_script('heartbeat');
+                wp_add_inline_script(
+                    'heartbeat',
+                    'window.heartbeatSettings = Object.assign({}, window.heartbeatSettings, ' . wp_json_encode($heartbeat_settings) . ');',
+                    'before'
+                );
+
+                wp_enqueue_script(
+                    'buddytask-js',
+                    buddytask_get_plugin_url() . 'assets/js/buddytask.js',
+                    array(
+                        'heartbeat',
+                        'jquery-ui-sortable',
+                        'jquery-ui-dialog',
+                        'jquery-ui-autocomplete',
+                        'jquery-ui-datepicker',
+                        'jquery-effects-core',
+                        'jquery-touch-punch',
+                    ),
+                    buddytask_get_version(),
+                    true
+                );
                 wp_localize_script('buddytask-js', 'btargs', array(
                     'lang' => array(
                         'due_date' => esc_html__('Due Date', 'buddytask'),
@@ -301,19 +330,14 @@ if (! class_exists('buddytask')) :
                         'delete_task' => esc_html__('Delete the task?', 'buddytask'),
                         'delete_warning' => esc_html__('The task will be permanently deleted and cannot be recovered. Are you sure?', 'buddytask'),
                     ),
-                    'ajaxurl' =>  admin_url('admin-ajax.php'),
-                    'heartbeat' => array(
-                        'interval' => 10,
-                        'nonce' => wp_create_nonce('buddytask_heartbeat')
-                    ),
+                    'ajaxurl' => $ajax_url,
+                    'heartbeat' => array('interval' => 10),
                     'user_id' => $user_id,
                     'post_id' => $post_id,
                     'group_id' => $group_id,
                     'user_profile_path' => function_exists('buddypress') ? 'members' : 'author',
                     'permissions' => $permissions
                 ));
-
-                wp_enqueue_script('jquery-ui-datepicker');
             }
         }
 
@@ -747,16 +771,16 @@ if (! class_exists('buddytask')) :
 
             $user = new WP_User($user_id);
             $avatar = function_exists('bp_core_fetch_avatar') ?
-                bp_core_fetch_avatar(array('item_id' => $user->id)) :
-                get_avatar($user->id);
+                bp_core_fetch_avatar(array('item_id' => $user->ID)) :
+                get_avatar($user->ID);
             $userlink = function_exists('bp_core_get_userlink') ?
-                bp_core_get_userlink($user->id, false, true) :
-                get_author_posts_url($user->id);
+                bp_core_get_userlink($user->ID, false, true) :
+                get_author_posts_url($user->ID);
             $username =  function_exists('bp_core_get_userlink') ?
-                bp_core_get_userlink($user->id, true) :
+                bp_core_get_userlink($user->ID, true) :
                 $user->display_name;
 
-            echo wp_kses_post(sprintf($this->get_assign_list_entry_template(), esc_attr($user->id), wp_kses_post($avatar), esc_url($userlink), esc_attr($username)));
+            echo wp_kses_post(sprintf($this->get_assign_list_entry_template(), esc_attr($user->ID), wp_kses_post($avatar), esc_url($userlink), esc_attr($username)));
 
             die();
         }
@@ -825,9 +849,12 @@ if (! class_exists('buddytask')) :
                 $avatar = function_exists('bp_core_fetch_avatar') ?
                     bp_core_fetch_avatar(array('item_id' => $user_id, 'html' => false)) :
                     get_avatar_url($user_id);
-                $username = function_exists('bp_core_get_username') ?
-                    bp_core_get_username($user_id) :
-                    $user->user_login;
+                $username = $user->user_login;
+                if (function_exists('bp_members_get_user_slug')) {
+                    $username = bp_members_get_user_slug($user_id);
+                } elseif (function_exists('bp_core_get_username')) {
+                    $username = bp_core_get_username($user_id);
+                }
                 $owner->setDisplayName($displayName);
                 $owner->setAvatarUrl($avatar);
                 $owner->setUsername($username);
@@ -1066,9 +1093,15 @@ if (! class_exists('buddytask')) :
                 return $response;
             }
 
-            $board = $this->get_or_create_board(null, $data['group_id']);
+            $group_id = isset($data['group_id']) ? (int) $data['group_id'] : 0;
+            $post_id = $group_id > 0 ? 0 : url_to_postid(wp_get_referer());
+            $can_view = $group_id > 0
+                ? $this->is_user_authorized_for_group($group_id)
+                : $this->is_user_authorized_for_post($post_id);
 
-            $response['board'] = $board;
+            if ($can_view) {
+                $response['board'] = $this->get_or_create_board(null, $group_id, $post_id);
+            }
             return $response;
         }
 

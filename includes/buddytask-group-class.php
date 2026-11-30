@@ -104,7 +104,7 @@ if ( class_exists( 'BP_Group_Extension' ) && bp_is_active( 'groups' ) ) :
 
             $group = groups_get_group( $group_id );
             if ( $group ) {
-                bp_core_redirect( bp_get_group_permalink( $group ). 'admin/'. $this->slug );
+                bp_core_redirect( bp_get_group_url( $group, bp_groups_get_path_chunks( array( 'admin', $this->slug ) ) ) );
             }
         }
 

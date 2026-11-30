@@ -40,7 +40,7 @@ jQuery(function(){
 
     jQuery.ajax({
         type: "POST",
-        url: ajaxurl,
+        url: btargs.ajaxurl,
         data: data,
         success: function(data){
             const board = JSON.parse(data);
@@ -175,7 +175,7 @@ jQuery(function(){
 
                 jQuery.ajax({
                     type: "POST",
-                    url: ajaxurl,
+                    url: btargs.ajaxurl,
                     data: data,
                     success: function (data) {
                         const board = JSON.parse(data);
@@ -487,7 +487,7 @@ jQuery(function(){
 
         jQuery.ajax({
             type: "POST",
-            url: ajaxurl,
+            url: btargs.ajaxurl,
             data: data,
             success: function(data){
                 if(data) {
@@ -519,7 +519,7 @@ jQuery(function(){
 
         jQuery.ajax({
             type: "POST",
-            url: ajaxurl,
+            url: btargs.ajaxurl,
             data: data,
             dataType : "json",
             success: function(data){
@@ -546,7 +546,7 @@ jQuery(function(){
 
         jQuery.ajax({
             type: "POST",
-            url: ajaxurl,
+            url: btargs.ajaxurl,
             data: data,
             success: function(data){
                 const board = JSON.parse(data);
@@ -583,7 +583,7 @@ jQuery(function(){
 
                 jQuery.ajax({
                     type: "POST",
-                    url: ajaxurl,
+                    url: btargs.ajaxurl,
                     data: data,
                     success: function(data){
                         jQuery('#edit-task-assign-to').removeClass('autocomplete-loading');
@@ -620,7 +620,7 @@ jQuery(function(){
 
         jQuery.ajax({
             type: "POST",
-            url: ajaxurl,
+            url: btargs.ajaxurl,
             data: data,
             success: function(response){
                 jQuery('.ajax-loader').toggle();
@@ -713,21 +713,8 @@ jQuery(function(){
     }
 
     function attachAutoRefresh(){
-        let pulse = btargs.heartbeat.interval;
-        window.heartbeatSettings = {};
-        window.heartbeatSettings.nonce = btargs.heartbeat.nonce;
+        wp.heartbeat.interval(Number(btargs.heartbeat.interval));
 
-        // Set the interval and the namespace event
-        if (typeof wp !== 'undefined' && typeof wp.heartbeat !== 'undefined' && typeof pulse !== 'undefined') {
-            wp.heartbeat.interval(Number(pulse));
-            jQuery.fn.extend({
-                'heartbeat-send': function () {
-                    return this.bind('heartbeat-send.buddytask');
-                }
-            });
-        }
-
-        // Set the last id to request after
         jQuery(document).on('heartbeat-send.buddytask', function (e, data) {
             if(!isRefreshing) {
                 //Return true to indicate we are expecting data
@@ -757,7 +744,7 @@ jQuery(function(){
 
         jQuery.ajax({
             type: "POST",
-            url: ajaxurl,
+            url: btargs.ajaxurl,
             data: data,
             success: function(data){
                 const edit_task_id = jQuery('#edit-task-form #edit-task-id').val();
@@ -914,7 +901,7 @@ jQuery(function(){
 
                 jQuery.ajax({
                     type: "POST",
-                    url: ajaxurl,
+                    url: btargs.ajaxurl,
                     data: data,
                     success: function(data){
                         label.removeClass('autocomplete-loading');

@@ -90,9 +90,17 @@ class  BuddyTask_Component extends BP_Component {
         parent::setup_actions();
     }
 
-    public function format_notifications($action, $item_id, $secondary_item_id){
-        $notification_id = bp_get_the_notification_id();
-        bp_notifications_mark_notification( $notification_id, false );
+    public function format_notifications($action, $item_id, $secondary_item_id, $total_items = 1, $format = 'string', $notification_id = 0){
+        $in_notification_loop = isset(buddypress()->notifications->query_loop->notification->id);
+        if (!$notification_id && $in_notification_loop) {
+            $notification_id = bp_get_the_notification_id();
+        }
+        if (!$notification_id) {
+            return null;
+        }
+        if ($in_notification_loop && (int) bp_get_the_notification_id() === (int) $notification_id) {
+            bp_notifications_mark_notification($notification_id, false);
+        }
 
         $parent = bp_notifications_get_meta($notification_id, 'parent_type', true);
         if ($parent === 'post') {
@@ -102,7 +110,10 @@ class  BuddyTask_Component extends BP_Component {
         } else {
             $group = groups_get_group($secondary_item_id);
             $name = $group->name;
-            $link = bp_get_group_permalink($group) . buddytask_get_slug();
+            $slug = buddytask_get_slug();
+            $link = function_exists('bp_get_group_url')
+                ? bp_get_group_url($group, bp_groups_get_path_chunks(array($slug)))
+                : bp_get_group_permalink($group) . $slug;
         }
         $title = bp_notifications_get_meta($notification_id, 'task_title', true);
 
@@ -129,7 +140,13 @@ class  BuddyTask_Component extends BP_Component {
                 $text = sprintf( __( '%1$s: Task %2$s has been deleted from the task board', 'buddytask' ), $name, '<b>' . $title . '</b>' );
                 break;
         }
-        return isset($text) ? '<a href="' . esc_url($link) . '">' . wp_kses_post($text) . '</a>' : null;
+        if (!isset($text)) {
+            return null;
+        }
+        if ($format === 'array') {
+            return array('text' => wp_strip_all_tags($text), 'link' => esc_url($link));
+        }
+        return '<a href="' . esc_url($link) . '">' . wp_kses_post($text) . '</a>';
     }
 }
 
